@@ -1,0 +1,1315 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#87c9dc">
+<title>Cloud Shepherd</title>
+<style>
+  :root {
+    color-scheme: light;
+    --ink: #193a4a;
+    --muted: #547181;
+    --panel: rgba(255,255,255,.94);
+    --line: rgba(25,58,74,.14);
+    --blue: #236e91;
+    --mint: #b8f0da;
+    --gold: #ffca68;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    min-height: 100vh;
+    padding: 12px;
+    display: grid;
+    place-items: center;
+    overflow-x: hidden;
+    background:
+      radial-gradient(ellipse at 20% 0%, rgba(255,255,255,.55), transparent 55%),
+      linear-gradient(180deg, #d8f3f5 0%, #a9dfeb 48%, #88c7dd 100%);
+    color: var(--ink);
+    font: 500 15px/1.4 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  button { font: inherit; }
+  .app { width: min(100%, 980px); }
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; margin: 0 auto 10px; max-width: 960px;
+  }
+  .brand { display: flex; gap: 10px; align-items: center; min-width: 0; }
+  .brand-icon {
+    width: 42px; height: 42px; flex: 0 0 auto; display: grid; place-items: center;
+    border-radius: 14px; background: rgba(255,255,255,.78);
+    box-shadow: inset 0 0 0 1px rgba(25,58,74,.09), 0 6px 16px rgba(36,91,111,.12);
+    font-size: 23px;
+    animation: cloudBob 3.4s ease-in-out infinite;
+  }
+  @keyframes cloudBob {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-3px); }
+  }
+  h1 { margin: 0; font-size: clamp(19px, 4vw, 25px); letter-spacing: -.04em; line-height: 1; }
+  .tagline { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .actions { display: flex; gap: 7px; align-items: center; }
+  .icon-btn, .primary, .secondary, .cosmetic-btn, .diff-btn, .switch-pill {
+    border: 1px solid var(--line); cursor: pointer;
+    transition: transform .14s cubic-bezier(.2,.8,.2,1), filter .14s ease, background .18s ease, border-color .18s ease, box-shadow .18s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button:hover { filter: brightness(1.03); }
+  button:active { transform: translateY(1px) scale(.97); }
+  button:focus-visible { outline: 3px solid #f2a947; outline-offset: 2px; }
+  .icon-btn {
+    min-width: 42px; height: 42px; padding: 0 11px; border-radius: 13px;
+    color: var(--ink); background: rgba(255,255,255,.84); font-weight: 800;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    box-shadow: 0 4px 14px rgba(36,91,111,.12);
+  }
+  .icon-btn.is-off { opacity: .6; }
+  .icon-btn .btn-tag { font-size: 11px; color: var(--muted); font-weight: 750; }
+  .shell {
+    position: relative; overflow: hidden; border-radius: 22px;
+    background: #a5dce5; border: 1px solid rgba(255,255,255,.82);
+    box-shadow: 0 22px 60px rgba(36,91,111,.24), inset 0 1px 0 rgba(255,255,255,.6);
+    max-width: 960px; margin: 0 auto;
+  }
+  canvas {
+    display: block; width: 100%; height: auto; aspect-ratio: 3 / 2;
+    touch-action: none; user-select: none; -webkit-user-select: none;
+  }
+  .hud {
+    position: absolute; z-index: 2; inset: 10px 10px auto;
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
+    flex-wrap: wrap; pointer-events: none;
+    transition: opacity .25s ease, transform .25s ease;
+  }
+  .hud.is-hidden { opacity: 0; transform: translateY(-8px); pointer-events: none; }
+  .group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .pill {
+    min-height: 38px; padding: 6px 11px; display: flex; gap: 6px;
+    align-items: center; border-radius: 13px; border: 1px solid rgba(255,255,255,.8);
+    background: rgba(255,255,255,.88); backdrop-filter: blur(8px);
+    box-shadow: 0 4px 14px rgba(35,89,106,.12);
+    color: var(--ink); font-weight: 800; font-variant-numeric: tabular-nums;
+  }
+  .pill .label {
+    color: #577786; font-size: 9px; text-transform: uppercase;
+    letter-spacing: .08em; font-weight: 800;
+  }
+  .pill .value { font-size: 14px; }
+  .pill.urgent { border-color: #e4705e; animation: urgentPulse .7s ease-in-out infinite; }
+  @keyframes urgentPulse {
+    0%, 100% { box-shadow: 0 4px 14px rgba(35,89,106,.12), 0 0 0 0 rgba(228,112,94,.35); }
+    50% { box-shadow: 0 4px 14px rgba(35,89,106,.12), 0 0 0 5px rgba(228,112,94,0); }
+  }
+  .diff-badge {
+    font-size: 11px; padding: 2px 7px; border-radius: 99px;
+    background: rgba(35,110,145,.12); color: var(--blue); font-weight: 800;
+  }
+  .switch-pill {
+    pointer-events: auto;
+    min-height: 36px; padding: 5px 11px; border-radius: 12px;
+    background: rgba(255,255,255,.92); color: var(--ink); font-size: 12px; font-weight: 800;
+    box-shadow: 0 4px 14px rgba(35,89,106,.14);
+  }
+  .progress-wrap {
+    position: absolute; z-index: 2; left: 11px; right: 11px; bottom: 10px;
+    height: 8px; border-radius: 99px; background: rgba(30,76,93,.24);
+    border: 1px solid rgba(255,255,255,.35); overflow: hidden;
+    pointer-events: none; transition: opacity .25s ease;
+  }
+  .progress-wrap.is-hidden { opacity: 0; }
+  .progress { height: 100%; width: 100%; background: linear-gradient(90deg,#64d9b5,#ffcf72); transition: width .15s linear; }
+  .progress.low { background: linear-gradient(90deg,#e97865,#ffcf72); }
+  .overlay {
+    position: absolute; z-index: 4; inset: 0; display: grid; place-items: center;
+    padding: 18px; background: rgba(26,65,80,.32); backdrop-filter: blur(6px);
+    opacity: 1; visibility: visible;
+    transition: opacity .26s ease, visibility .26s ease;
+  }
+  .overlay.is-hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+  .card {
+    width: min(100%, 470px); max-height: 100%; overflow: auto;
+    padding: clamp(16px, 3.6vw, 28px); border-radius: 23px;
+    border: 1px solid rgba(255,255,255,.9); background: var(--panel);
+    box-shadow: 0 22px 60px rgba(28,75,91,.25); text-align: center;
+    transform: translateY(0) scale(1);
+    transition: transform .28s cubic-bezier(.2,.9,.3,1), opacity .24s ease;
+  }
+  .overlay.is-hidden .card { transform: translateY(10px) scale(.97); opacity: 0; }
+  .card.pop-in { animation: cardIn .3s cubic-bezier(.2,.9,.3,1); }
+  @keyframes cardIn {
+    from { opacity: 0; transform: translateY(12px) scale(.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .eyebrow {
+    color: #267d83; font-size: 11px; font-weight: 900;
+    text-transform: uppercase; letter-spacing: .15em;
+  }
+  .card h2 { margin: 6px 0 8px; font-size: clamp(25px, 6.4vw, 38px); letter-spacing: -.05em; line-height: 1.03; }
+  .card p { color: #4d6876; margin: 6px 0 12px; font-size: 14px; }
+  .howto { display: grid; grid-template-columns: repeat(3,1fr); gap: 7px; margin: 12px 0; text-align: left; }
+  .howto div {
+    padding: 9px; border-radius: 12px; background: rgba(50,116,135,.08);
+    border: 1px solid rgba(50,116,135,.08); color: #55717e; font-size: 11px;
+  }
+  .howto b { display: block; color: var(--ink); font-size: 12px; margin-bottom: 2px; }
+  .section-label {
+    color: var(--muted); font-size: 11px; font-weight: 800;
+    text-transform: uppercase; letter-spacing: .1em; margin: 11px 0 6px;
+  }
+  .diff-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 7px; }
+  .diff-btn {
+    padding: 8px 6px; border-radius: 12px; background: rgba(47,105,124,.07);
+    color: var(--ink); text-align: center; font-size: 12px;
+  }
+  .diff-btn b { display: block; font-size: 13px; }
+  .diff-btn span { display: block; font-size: 10px; color: var(--muted); margin-top: 2px; }
+  .diff-btn.active {
+    background: rgba(143,231,199,.42); border-color: #2d9881;
+    box-shadow: 0 0 0 1px rgba(45,152,129,.28);
+  }
+  .diff-btn.active b { color: #145b51; }
+  .cosmetic-swatches {
+    display: flex; justify-content: center; align-items: center; gap: 7px; flex-wrap: wrap; margin: 8px 0 6px;
+  }
+  .cosmetic-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 6px 10px; border-radius: 99px; background: rgba(47,105,124,.08); color: var(--ink); font-size: 12px; font-weight: 750;
+  }
+  .cosmetic-btn.active { background: rgba(143,231,199,.45); border-color: #2d9881; }
+  .cosmetic-btn.locked { opacity: .58; }
+  .swatch-dot {
+    width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid rgba(25,58,74,.28);
+    display: inline-block; flex: 0 0 auto;
+  }
+  .row { display: flex; justify-content: center; flex-wrap: wrap; gap: 9px; margin-top: 11px; }
+  .primary, .secondary {
+    min-height: 46px; padding: 0 19px; border-radius: 14px; font-weight: 850;
+  }
+  .primary {
+    background: linear-gradient(135deg, #b9f0d9, #8fe6c5); color: #134646; border-color: rgba(23,74,74,.14);
+    box-shadow: 0 8px 22px rgba(44,155,134,.2);
+  }
+  .secondary { background: rgba(47,105,124,.09); color: var(--ink); }
+  .daily {
+    display: inline-flex; justify-content: center; align-items: center; gap: 8px;
+    margin: 9px 0 4px; color: #52707d; font-size: 12.5px; cursor: pointer;
+  }
+  .daily input { width: 17px; height: 17px; accent-color: #2c9b86; cursor: pointer; }
+  .best-line { color: #607b87; font-size: 12.5px; margin: 6px 0 8px; }
+  .records-grid {
+    display: grid; grid-template-columns: repeat(3,1fr); gap: 6px;
+    margin: 9px 0; padding: 8px; border-radius: 12px; background: rgba(47,105,124,.09);
+  }
+  .records-grid div { font-size: 11px; color: var(--muted); }
+  .records-grid b { display: block; color: var(--ink); font-size: 13px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .big-score { color: #247e85; font-size: 44px; font-weight: 950; line-height: 1.05; font-variant-numeric: tabular-nums; }
+  .stars { color: #e8a62e; font-size: 26px; letter-spacing: 5px; margin: 5px; }
+  .toast {
+    position: absolute; z-index: 3; left: 50%; top: 58px; transform: translateX(-50%) translateY(-6px);
+    padding: 7px 14px; border-radius: 99px; background: rgba(255,255,255,.95);
+    color: #237980; font-weight: 900; font-size: 13px; opacity: 0; white-space: nowrap; pointer-events: none;
+    box-shadow: 0 6px 20px rgba(35,89,106,.18); transition: opacity .18s ease, transform .18s ease;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .footer { max-width: 960px; color: #416778; font-size: 11px; text-align: center; margin: 9px auto 0; }
+
+  @media (max-width: 600px) {
+    body { padding: 7px; align-items: start; }
+    .topbar { margin-bottom: 7px; }
+    .tagline { display: none; }
+    .icon-btn .btn-tag { display: none; }
+    .shell { border-radius: 16px; }
+    .hud { inset: 6px 6px auto; gap: 4px; }
+    .group { gap: 4px; }
+    .pill { min-height: 32px; padding: 4px 7px; border-radius: 10px; gap: 4px; }
+    .pill .label { font-size: 8px; }
+    .pill .value { font-size: 11.5px; }
+    .diff-badge { font-size: 9.5px; padding: 1px 5px; }
+    .switch-pill { min-height: 32px; padding: 4px 8px; font-size: 11px; }
+    .overlay { padding: 9px; }
+    .card { padding: 14px; border-radius: 18px; }
+    .howto { gap: 5px; margin: 9px 0; }
+    .howto div { padding: 7px 6px; font-size: 10px; }
+    .progress-wrap { left: 7px; right: 7px; bottom: 7px; height: 6px; }
+    .toast { top: 44px; font-size: 12px; }
+  }
+  @media (max-width: 390px) {
+    .howto { grid-template-columns: 1fr; }
+    .diff-grid { gap: 5px; }
+    .diff-btn span { font-size: 9px; }
+  }
+  @media (max-height: 600px) and (orientation: landscape) {
+    body { padding: 4px 12px; }
+    .topbar { margin-bottom: 4px; }
+    .brand-icon { width: 32px; height: 32px; font-size: 18px; }
+    .icon-btn { height: 36px; min-width: 36px; }
+    .shell { max-height: calc(100dvh - 58px); }
+    canvas { width: auto; max-width: 100%; max-height: calc(100dvh - 58px); margin: auto; }
+    .card { padding: 12px 18px; }
+    .card h2 { font-size: 24px; }
+    .howto { margin: 7px 0; }
+    .footer { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  }
+</style>
+</head>
+<body>
+<main class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">☁️</div>
+      <div>
+        <h1>Cloud Shepherd</h1>
+        <div class="tagline">A little rain makes a rooftop garden bloom.</div>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="icon-btn" id="musicBtn" title="Toggle background music" aria-label="Toggle background music">🎵 <span class="btn-tag">Music</span></button>
+      <button class="icon-btn" id="soundBtn" title="Toggle sound effects" aria-label="Toggle sound effects">🔊 <span class="btn-tag">SFX</span></button>
+      <button class="icon-btn" id="pauseBtn" title="Pause game" aria-label="Pause game" hidden>Ⅱ</button>
+    </div>
+  </header>
+
+  <section class="shell" aria-label="Cloud Shepherd game">
+    <canvas id="game" width="960" height="640" aria-label="Game area. Drag a cloud above a garden to water it."></canvas>
+    <div class="hud is-hidden" id="hud">
+      <div class="group">
+        <div class="pill"><span class="label">Score</span><span class="value" id="score">0</span></div>
+        <div class="pill"><span class="label">Best</span><span class="value" id="best">0</span></div>
+      </div>
+      <div class="group">
+        <div class="pill" id="timePill"><span class="label">Time</span><span class="value" id="time">90</span></div>
+        <div class="pill"><span class="label">Level</span><span class="value" id="level">1 / 3</span><span class="diff-badge" id="diffBadge">Normal</span></div>
+        <button type="button" class="switch-pill" id="switchCloudBtn" title="Switch active cloud (Tab)">☁️ Switch</button>
+      </div>
+    </div>
+    <div class="toast" id="toast" role="status" aria-live="polite">Garden watered!</div>
+    <div class="progress-wrap is-hidden" id="progressWrap"><div class="progress" id="progress"></div></div>
+    <div class="overlay" id="overlay">
+      <div class="card" id="card"></div>
+    </div>
+  </section>
+  <p class="footer">Drag clouds over gardens to rain. Pull them away at the right moment to avoid overwatering.</p>
+</main>
+
+<script>
+(() => {
+  "use strict";
+
+  const W = 960, H = 640, TOTAL_TIME = 90;
+  const STAGES = [
+    { name: "Still Air", gardens: 3, wind: 9, gust: 0 },
+    { name: "Crosswind", gardens: 4, wind: 26, gust: 8 },
+    { name: "Storm Front", gardens: 5, wind: 42, gust: 24 }
+  ];
+  const DIFFICULTIES = [
+    { id: "easy", name: "Easy", desc: "Gentle breeze", windMult: .65, rainRate: 22, margin: 26, scoreMult: .9 },
+    { id: "normal", name: "Normal", desc: "Classic sky", windMult: 1, rainRate: 26, margin: 20, scoreMult: 1 },
+    { id: "hard", name: "Hard", desc: "1.35× points", windMult: 1.35, rainRate: 31, margin: 15, scoreMult: 1.35 }
+  ];
+  const CLOUD_STYLES = [
+    { name: "Puff", dot: "#ffffff", unlock: 0 },
+    { name: "Silver Lining", dot: "#e2edf8", unlock: 450 },
+    { name: "Cotton Candy", dot: "#ffdff2", unlock: 1000 },
+    { name: "Storm Pearl", dot: "#b9dbf5", unlock: 1800 }
+  ];
+
+  const canvas = document.getElementById("game");
+  const ctx = canvas.getContext("2d", { alpha: false });
+  const overlay = document.getElementById("overlay");
+  const card = document.getElementById("card");
+  const hud = document.getElementById("hud");
+  const progressWrap = document.getElementById("progressWrap");
+  const scoreEl = document.getElementById("score");
+  const bestEl = document.getElementById("best");
+  const timeEl = document.getElementById("time");
+  const timePill = document.getElementById("timePill");
+  const levelEl = document.getElementById("level");
+  const diffBadge = document.getElementById("diffBadge");
+  const progressEl = document.getElementById("progress");
+  const pauseBtn = document.getElementById("pauseBtn");
+  const soundBtn = document.getElementById("soundBtn");
+  const musicBtn = document.getElementById("musicBtn");
+  const switchCloudBtn = document.getElementById("switchCloudBtn");
+  const toast = document.getElementById("toast");
+
+  function getStoredNumber(key, fallback) {
+    try {
+      const value = localStorage.getItem(key);
+      if (value === null) return fallback;
+      const n = Number(value);
+      return Number.isFinite(n) ? n : fallback;
+    } catch (_) { return fallback; }
+  }
+  function store(key, value) {
+    try { localStorage.setItem(key, String(value)); } catch (_) {}
+  }
+  function clamp(n, lo, hi) { return Math.max(lo, Math.min(hi, n)); }
+
+  let state = "title";
+  let score = 0;
+  let best = getStoredNumber("cloud-shepherd-best", 0);
+  let bestByDiff = {
+    easy: getStoredNumber("cloud-shepherd-best-easy", 0),
+    normal: getStoredNumber("cloud-shepherd-best-normal", best),
+    hard: getStoredNumber("cloud-shepherd-best-hard", 0)
+  };
+  let bestBlooms = getStoredNumber("cloud-shepherd-best-blooms", 0);
+  let diffIndex = clamp(getStoredNumber("cloud-shepherd-diff", 1), 0, DIFFICULTIES.length - 1);
+  let selectedStyle = clamp(getStoredNumber("cloud-shepherd-style", 0), 0, CLOUD_STYLES.length - 1);
+  let muted = getStoredNumber("cloud-shepherd-muted", 0) === 1;
+  let musicOn = getStoredNumber("cloud-shepherd-music", 1) === 1;
+  let dailyMode = false;
+
+  let levelIndex = 0;
+  let timeLeft = TOTAL_TIME;
+  let runBlooms = 0;
+  let gardens = [];
+  let clouds = [];
+  let selectedCloud = 0;
+  let dragging = false;
+  let pointerId = null;
+  let dragOffset = { x: 0, y: 0 };
+  let keys = new Set();
+  let windTime = 0;
+  let stageTransition = 0;
+  let stageBannerText = "";
+  let toastTimer = 0;
+  let hudTimer = 0;
+  let particles = [];
+  let floatingTexts = [];
+  let lastTime = performance.now();
+  let rng = Math.random;
+
+  let audioContext = null, musicTimer = null, musicStep = 0;
+  const SKY_MELODY = [523.25, 587.33, 659.25, 783.99, 659.25, 587.33, 523.25, 440.00, 493.88, 587.33, 659.25, 783.99, 880.00, 783.99, 659.25, 587.33];
+  const SKY_BASS = [261.63, 220.00, 174.61, 196.00];
+
+  const skyDots = Array.from({ length: 65 }, (_, i) => ({
+    x: (i * 157 + 29) % W,
+    y: (i * 83 + 19) % H,
+    r: 1 + (i % 3) * .6,
+    alpha: .08 + (i % 5) * .025
+  }));
+
+  function currentDiff() { return DIFFICULTIES[diffIndex]; }
+  function currentDiffBest() { return bestByDiff[currentDiff().id] || 0; }
+
+  function dateSeed() {
+    const d = new Date();
+    return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+  }
+  function seededRandom(text) {
+    let seed = 2166136261;
+    for (let i = 0; i < text.length; i++) seed = Math.imul(seed ^ text.charCodeAt(i), 16777619);
+    return () => {
+      seed += 0x6D2B79F5;
+      let t = seed;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function rand(min, max) { return min + rng() * (max - min); }
+
+  function ensureAudio() {
+    try {
+      if (!audioContext) audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioContext.state === "suspended") audioContext.resume();
+      return audioContext;
+    } catch (_) { return null; }
+  }
+  function sound(freq, duration = .12, type = "sine", volume = .035, slideTo = null) {
+    if (muted) return;
+    const ac = ensureAudio();
+    if (!ac) return;
+    try {
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, ac.currentTime);
+      if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, ac.currentTime + duration);
+      gain.gain.setValueAtTime(volume, ac.currentTime);
+      gain.gain.exponentialRampToValueAtTime(.0008, ac.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start();
+      osc.stop(ac.currentTime + duration);
+    } catch (_) {}
+  }
+  function playFanfare() {
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+      setTimeout(() => sound(f, .16, "triangle", .04), idx * 75);
+    });
+  }
+
+  function musicNote(freq, dur, type, vol) {
+    if (!musicOn || document.hidden) return;
+    const ac = ensureAudio();
+    if (!ac) return;
+    try {
+      const osc = ac.createOscillator(), gain = ac.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, ac.currentTime);
+      gain.gain.setValueAtTime(.0001, ac.currentTime);
+      gain.gain.linearRampToValueAtTime(vol, ac.currentTime + .03);
+      gain.gain.exponentialRampToValueAtTime(.0005, ac.currentTime + dur);
+      osc.connect(gain); gain.connect(ac.destination);
+      osc.start(); osc.stop(ac.currentTime + dur);
+    } catch (_) {}
+  }
+  function startMusic() {
+    if (musicTimer || !musicOn) return;
+    ensureAudio();
+    const tick = () => {
+      if (!musicOn) { stopMusic(); return; }
+      if (!document.hidden && state === "playing") {
+        musicNote(SKY_MELODY[musicStep % SKY_MELODY.length], .27, "sine", .018);
+        if (musicStep % 4 === 0) {
+          musicNote(SKY_BASS[(musicStep >> 2) % SKY_BASS.length], .5, "triangle", .015);
+        }
+        musicStep++;
+      }
+      musicTimer = setTimeout(tick, levelIndex === 2 ? 270 : 320);
+    };
+    musicTimer = setTimeout(tick, 90);
+  }
+  function stopMusic() {
+    if (musicTimer) { clearTimeout(musicTimer); musicTimer = null; }
+  }
+
+  function updateSoundButtons() {
+    soundBtn.innerHTML = `${muted ? "🔇" : "🔊"} <span class="btn-tag">SFX</span>`;
+    soundBtn.classList.toggle("is-off", muted);
+    soundBtn.setAttribute("aria-label", muted ? "Turn sound effects on" : "Turn sound effects off");
+
+    musicBtn.innerHTML = `🎵 <span class="btn-tag">${musicOn ? "On" : "Off"}</span>`;
+    musicBtn.classList.toggle("is-off", !musicOn);
+    musicBtn.setAttribute("aria-label", musicOn ? "Turn background music off" : "Turn background music on");
+  }
+
+  function showToast(text) {
+    toast.textContent = text;
+    toast.classList.add("show");
+    toastTimer = 1.2;
+  }
+  function unlockedStyles() { return CLOUD_STYLES.filter(s => best >= s.unlock).length; }
+
+  function showOverlay(html) {
+    card.innerHTML = html;
+    card.classList.remove("pop-in");
+    void card.offsetWidth;
+    card.classList.add("pop-in");
+    overlay.classList.remove("is-hidden");
+    overlay.setAttribute("aria-hidden", "false");
+  }
+  function hideOverlay() {
+    overlay.classList.add("is-hidden");
+    overlay.setAttribute("aria-hidden", "true");
+  }
+  function setHudVisible(visible) {
+    hud.classList.toggle("is-hidden", !visible);
+    progressWrap.classList.toggle("is-hidden", !visible);
+    pauseBtn.hidden = !visible;
+  }
+  function endDrag(event) {
+    if (event && pointerId !== null && event.pointerId !== pointerId) return;
+    dragging = false;
+    pointerId = null;
+  }
+
+  function renderStyleButtons() {
+    return CLOUD_STYLES.map((s, idx) => {
+      const unlocked = best >= s.unlock;
+      const active = idx === selectedStyle;
+      return `<button type="button" class="cosmetic-btn ${active ? "active" : ""} ${unlocked ? "" : "locked"}" data-style="${idx}" title="${unlocked ? s.name : `Score ${s.unlock}+ to unlock`}">
+        <span class="swatch-dot" style="background:${s.dot}"></span>${s.name}${unlocked ? "" : " 🔒"}
+      </button>`;
+    }).join("");
+  }
+
+  function showTitle() {
+    state = "title";
+    endDrag();
+    keys.clear();
+    setHudVisible(false);
+    const diff = currentDiff();
+
+    showOverlay(`
+      <div class="eyebrow">Rooftop garden challenge</div>
+      <h2>Cloud Shepherd</h2>
+      <p>Guide your drifting clouds over thirsty gardens. Fill each garden, then pull away before it gets too soggy!</p>
+      <div class="howto">
+        <div><b>Guide</b>Drag any cloud with your finger or mouse.</div>
+        <div><b>Steer</b>Use ← → ↑ ↓ / WASD and Tab or Switch to swap clouds.</div>
+        <div><b>Balance</b>Stop raining between the target tick and soggy line.</div>
+      </div>
+      <div class="section-label">Difficulty</div>
+      <div class="diff-grid" role="group" aria-label="Difficulty">
+        ${DIFFICULTIES.map((d, i) => `
+          <button type="button" class="diff-btn ${i === diffIndex ? "active" : ""}" data-diff="${i}">
+            <b>${d.name}</b>
+            <span>${d.desc} · Best ${bestByDiff[d.id] || 0}</span>
+          </button>`).join("")}
+      </div>
+      <div class="section-label">Cloud Style (${unlockedStyles()}/${CLOUD_STYLES.length} unlocked · overall best ${best})</div>
+      <div class="cosmetic-swatches">${renderStyleButtons()}</div>
+      <label class="daily"><input id="dailyCheck" type="checkbox" ${dailyMode ? "checked" : ""}> Daily wind pattern · ${dateSeed()}</label>
+      <div class="best-line">Best gardens bloomed in a run: <b>${bestBlooms}</b></div>
+      <div class="row"><button class="primary" id="startBtn">Start shepherding (${diff.name})</button></div>
+    `);
+
+    card.querySelectorAll("[data-diff]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        diffIndex = Number(btn.dataset.diff);
+        store("cloud-shepherd-diff", diffIndex);
+        sound(440, .065);
+        card.querySelectorAll("[data-diff]").forEach(b => b.classList.toggle("active", Number(b.dataset.diff) === diffIndex));
+        document.getElementById("startBtn").textContent = `Start shepherding (${currentDiff().name})`;
+      });
+    });
+
+    card.querySelectorAll("[data-style]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.dataset.style);
+        const st = CLOUD_STYLES[idx];
+        if (best < st.unlock) {
+          sound(280, .07);
+          showToast(`Score ${st.unlock}+ to unlock ${st.name}!`);
+          return;
+        }
+        selectedStyle = idx;
+        store("cloud-shepherd-style", selectedStyle);
+        sound(460, .07);
+        card.querySelectorAll("[data-style]").forEach(b => b.classList.toggle("active", Number(b.dataset.style) === selectedStyle));
+      });
+    });
+
+    document.getElementById("dailyCheck").addEventListener("change", e => {
+      dailyMode = e.target.checked;
+      sound(400, .05);
+    });
+    document.getElementById("startBtn").addEventListener("click", startGame);
+    updateSoundButtons();
+  }
+
+  function makeClouds() {
+    clouds = [
+      { x: 300, y: 205, r: 42, phase: .2, drift: 1.0 },
+      { x: 650, y: 190, r: 39, phase: 2.4, drift: -.75 }
+    ];
+    selectedCloud = 0;
+  }
+
+  function makeGardens(count) {
+    gardens = [];
+    const margin = 120;
+    const diff = currentDiff();
+    for (let i = 0; i < count; i++) {
+      const x = count === 1 ? W / 2 : margin + i * (W - 2 * margin) / (count - 1);
+      const y = i % 2 === 0 ? 458 : 505;
+      gardens.push({
+        x, y, w: 112, h: 75,
+        target: Math.round(rand(58, 73)),
+        margin: diff.margin,
+        water: 0,
+        status: "thirsty",
+        phase: rand(0, Math.PI * 2),
+        plantCount: 3 + Math.floor(rand(0, 3)),
+        rainFlash: 0,
+        bloomAnim: 0
+      });
+    }
+  }
+
+  function startGame() {
+    rng = dailyMode ? seededRandom(`${dateSeed()}-${currentDiff().id}`) : Math.random;
+    score = 0;
+    levelIndex = 0;
+    timeLeft = TOTAL_TIME;
+    runBlooms = 0;
+    stageTransition = 1.8;
+    stageBannerText = `Stage 1 · ${STAGES[0].name}`;
+    particles = [];
+    floatingTexts = [];
+    windTime = 0;
+    endDrag();
+    keys.clear();
+    makeClouds();
+    makeGardens(STAGES[0].gardens);
+    state = "playing";
+    hideOverlay();
+    setHudVisible(true);
+    ensureAudio();
+    if (musicOn) startMusic();
+    updateHUD(true);
+    lastTime = performance.now();
+    sound(540, .1);
+  }
+
+  function pauseGame() {
+    if (state !== "playing") return;
+    state = "paused";
+    endDrag();
+    keys.clear();
+    pauseBtn.hidden = true;
+    showOverlay(`
+      <div class="eyebrow">Take a breather · ${currentDiff().name}</div>
+      <h2>Paused</h2>
+      <p>${STAGES[levelIndex].name} (${levelIndex + 1}/3) · Score: <b>${score}</b></p>
+      <div class="row">
+        <button class="primary" id="resumeBtn">Keep playing</button>
+        <button class="secondary" id="restartBtn">Restart run</button>
+      </div>
+      <div class="row"><button class="secondary" id="homePauseBtn">Garden home</button></div>
+    `);
+    document.getElementById("resumeBtn").onclick = resumeGame;
+    document.getElementById("restartBtn").onclick = startGame;
+    document.getElementById("homePauseBtn").onclick = showTitle;
+  }
+
+  function resumeGame() {
+    if (state !== "paused") return;
+    state = "playing";
+    hideOverlay();
+    pauseBtn.hidden = false;
+    lastTime = performance.now();
+  }
+
+  function stageComplete() {
+    const allDone = gardens.every(g => g.status === "good" || g.status === "overwatered");
+    if (!allDone) return;
+    const bonus = Math.ceil(timeLeft * 2 * currentDiff().scoreMult);
+    score += bonus;
+    sound(760, .16, "triangle", .05, 980);
+    if (levelIndex === STAGES.length - 1) {
+      finishGame(true);
+      return;
+    }
+    levelIndex++;
+    stageTransition = 1.9;
+    stageBannerText = `Stage ${levelIndex + 1} · ${STAGES[levelIndex].name}`;
+    endDrag();
+    makeGardens(STAGES[levelIndex].gardens);
+    makeClouds();
+    showToast(`${STAGES[levelIndex].name}! +${bonus} time bonus`);
+    updateHUD(true);
+  }
+
+  function starsForScore(value, completed) {
+    if (completed && value >= 1400) return 3;
+    if (value >= 650) return 2;
+    return value > 0 ? 1 : 0;
+  }
+
+  function finishGame(completed) {
+    if (state === "gameover") return;
+    state = "gameover";
+    endDrag();
+    keys.clear();
+    pauseBtn.hidden = true;
+
+    const diff = currentDiff();
+    const prevDiffBest = bestByDiff[diff.id] || 0;
+    const newDiffBest = score > prevDiffBest;
+    const newOverallBest = score > best;
+
+    if (newDiffBest) {
+      bestByDiff[diff.id] = score;
+      store(`cloud-shepherd-best-${diff.id}`, score);
+    }
+    if (newOverallBest) {
+      best = score;
+      store("cloud-shepherd-best", best);
+    }
+    if (runBlooms > bestBlooms) {
+      bestBlooms = runBlooms;
+      store("cloud-shepherd-best-blooms", bestBlooms);
+    }
+
+    if (completed || newOverallBest || newDiffBest) playFanfare();
+    const stars = starsForScore(score, completed);
+    const message = completed
+      ? "All three rooftop districts are blooming!"
+      : "Time’s up. Every drop helped your little city.";
+
+    showOverlay(`
+      <div class="eyebrow">${newOverallBest ? "New overall best!" : (newDiffBest ? `New ${diff.name} best!` : "Run complete")}</div>
+      <h2>${completed ? "What a harvest!" : "Lovely work!"}</h2>
+      <div class="big-score">${score}</div>
+      <div class="stars" aria-label="${stars} stars">${"★".repeat(stars)}${"☆".repeat(3 - stars)}</div>
+      <div class="records-grid">
+        <div>Easy Best<b>${bestByDiff.easy}</b></div>
+        <div>Normal Best<b>${bestByDiff.normal}</b></div>
+        <div>Hard Best<b>${bestByDiff.hard}</b></div>
+      </div>
+      <div class="best-line">${message}<br>Blooms: <b>${runBlooms}</b> (Best ${bestBlooms}) · ${unlockedStyles()}/${CLOUD_STYLES.length} cloud styles</div>
+      <div class="row">
+        <button class="primary" id="againBtn">Play again</button>
+        <button class="secondary" id="shareBtn">Share score</button>
+      </div>
+      <div class="row"><button class="secondary" id="homeBtn">Garden home</button></div>
+    `);
+    document.getElementById("againBtn").onclick = startGame;
+    document.getElementById("shareBtn").onclick = shareScore;
+    document.getElementById("homeBtn").onclick = showTitle;
+    updateHUD(true);
+  }
+
+  async function shareScore() {
+    const text = `I scored ${score} on ${currentDiff().name} in Cloud Shepherd! Can you help the rooftop gardens bloom?`;
+    try {
+      if (navigator.share) await navigator.share({ title: "Cloud Shepherd", text });
+      else if (navigator.clipboard) { await navigator.clipboard.writeText(text); showToast("Score copied!"); }
+      else window.prompt("Copy your score:", text);
+    } catch (_) {}
+  }
+
+  function updateHUD(force = false) {
+    if (!force && hudTimer < .1) return;
+    hudTimer = 0;
+    scoreEl.textContent = score;
+    bestEl.textContent = Math.max(currentDiffBest(), score);
+    const ceilTime = Math.ceil(timeLeft);
+    timeEl.textContent = ceilTime;
+    timePill.classList.toggle("urgent", state === "playing" && ceilTime <= 12 && ceilTime > 0);
+    levelEl.textContent = `${levelIndex + 1} / ${STAGES.length}`;
+    diffBadge.textContent = currentDiff().name;
+    const pct = clamp(timeLeft / TOTAL_TIME * 100, 0, 100);
+    progressEl.style.width = `${pct}%`;
+    progressEl.classList.toggle("low", pct <= 18);
+  }
+
+  function gardenForCloud(cloud) {
+    let found = null;
+    let nearest = Infinity;
+    for (const garden of gardens) {
+      if (garden.status !== "thirsty") continue;
+      const d = Math.hypot(cloud.x - garden.x, cloud.y + 40 - garden.y);
+      if (d < 84 && d < nearest) { nearest = d; found = garden; }
+    }
+    return found;
+  }
+
+  function update(dt) {
+    if (toastTimer > 0) {
+      toastTimer -= dt;
+      if (toastTimer <= 0) toast.classList.remove("show");
+    }
+    if (state !== "playing") return;
+
+    timeLeft -= dt;
+    windTime += dt;
+    hudTimer += dt;
+    if (stageTransition > 0) stageTransition = Math.max(0, stageTransition - dt);
+
+    // Smooth continuous keyboard movement for selected cloud
+    const activeCloud = clouds[selectedCloud];
+    if (activeCloud) {
+      let kx = 0, ky = 0;
+      if (keys.has("arrowleft") || keys.has("a")) kx -= 1;
+      if (keys.has("arrowright") || keys.has("d")) kx += 1;
+      if (keys.has("arrowup") || keys.has("w")) ky -= 1;
+      if (keys.has("arrowdown") || keys.has("s")) ky += 1;
+      if (kx || ky) {
+        const len = Math.hypot(kx, ky) || 1;
+        activeCloud.x = clamp(activeCloud.x + (kx / len) * 320 * dt, 70, W - 70);
+        activeCloud.y = clamp(activeCloud.y + (ky / len) * 280 * dt, 125, 365);
+      }
+    }
+
+    const stage = STAGES[levelIndex];
+    const diff = currentDiff();
+    const windX = Math.sin(windTime * .72) * stage.wind * diff.windMult;
+    const gust = stage.gust ? Math.sin(windTime * 2.2) * stage.gust * diff.windMult : 0;
+
+    for (let i = 0; i < clouds.length; i++) {
+      const cloud = clouds[i];
+      if (!dragging || selectedCloud !== i) {
+        cloud.x += (windX + gust * Math.sin(cloud.phase + windTime)) * cloud.drift * dt;
+        cloud.y += Math.sin(windTime * 1.4 + cloud.phase) * 9 * dt;
+      }
+      cloud.x = clamp(cloud.x, 70, W - 70);
+      cloud.y = clamp(cloud.y, 125, 365);
+    }
+
+    const active = new Map();
+    for (const cloud of clouds) {
+      const garden = gardenForCloud(cloud);
+      if (garden) active.set(garden, (active.get(garden) || 0) + 1);
+    }
+
+    for (const garden of gardens) {
+      garden.phase += dt * 1.8;
+      garden.rainFlash = Math.max(0, garden.rainFlash - dt);
+      if (garden.bloomAnim > 0) garden.bloomAnim = Math.max(0, garden.bloomAnim - dt);
+
+      if (active.has(garden) && garden.status === "thirsty") {
+        const rate = diff.rainRate * active.get(garden);
+        garden.water = Math.min(125, garden.water + rate * dt);
+        garden.rainFlash = .18;
+        if (Math.random() < dt * 12) {
+          particles.push({
+            x: garden.x + rand(-32, 32),
+            y: garden.y - 5,
+            vx: rand(-15, 15),
+            vy: rand(50, 100),
+            life: .35,
+            color: "#5bc5de"
+          });
+        }
+        if (garden.water >= garden.target + garden.margin) {
+          garden.status = "overwatered";
+          score = Math.max(0, score - 35);
+          floatingTexts.push({ x: garden.x, y: garden.y - 26, text: "−35 TOO WET!", color: "#d86b5f", life: 1.0, max: 1.0 });
+          showToast("Too much rain! −35");
+          sound(190, .22, "triangle", .05, 115);
+        }
+      }
+
+      const hasCloud = active.has(garden);
+      if (!hasCloud && garden.status === "thirsty" && garden.water >= garden.target) {
+        garden.status = "good";
+        garden.bloomAnim = .7;
+        runBlooms++;
+        const quality = Math.max(10, 100 - Math.round(Math.abs(garden.water - garden.target) * 2));
+        const bonus = Math.round((50 + quality) * diff.scoreMult);
+        score += bonus;
+        floatingTexts.push({ x: garden.x, y: garden.y - 28, text: `+${bonus} BLOOM!`, color: "#1d8c6e", life: 1.0, max: 1.0 });
+        showToast(`Garden blooming! +${bonus}`);
+        sound(660, .14, "sine", .05, 880);
+        burst(garden.x, garden.y - 20, "#77c99a");
+      }
+    }
+
+    for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; }
+    particles = particles.filter(p => p.life > 0);
+
+    for (const ft of floatingTexts) { ft.life -= dt; ft.y -= 34 * dt; }
+    floatingTexts = floatingTexts.filter(ft => ft.life > 0);
+
+    if (timeLeft <= 0) {
+      timeLeft = 0;
+      finishGame(false);
+      updateHUD(true);
+      return;
+    }
+
+    stageComplete();
+    updateHUD();
+  }
+
+  function burst(x, y, color) {
+    for (let i = 0; i < 14; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const speed = 25 + Math.random() * 70;
+      particles.push({
+        x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed - 25,
+        life: .55 + Math.random() * .35, color
+      });
+    }
+  }
+
+  function roundRect(x, y, w, h, r, fill, stroke) {
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.stroke(); }
+  }
+
+  function drawBackground() {
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, "#b9eaf0");
+    sky.addColorStop(.57, "#d9f1e8");
+    sky.addColorStop(1, "#9ed8d2");
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+
+    for (const d of skyDots) {
+      ctx.globalAlpha = d.alpha;
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    drawDistantBuilding(30, 280, 145, 235, "#9ecbd1");
+    drawDistantBuilding(190, 320, 130, 195, "#acd5d2");
+    drawDistantBuilding(695, 295, 160, 220, "#a5ced0");
+    drawDistantBuilding(850, 345, 100, 170, "#9ac8ce");
+
+    const roof = ctx.createLinearGradient(0, 390, 0, H);
+    roof.addColorStop(0, "#7ba7a5");
+    roof.addColorStop(1, "#57878a");
+    ctx.fillStyle = roof;
+    ctx.fillRect(0, 400, W, H - 400);
+
+    ctx.fillStyle = "#6d999a";
+    ctx.fillRect(0, 393, W, 18);
+    ctx.fillStyle = "rgba(255,255,255,.16)";
+    ctx.fillRect(0, 393, W, 3);
+
+    ctx.strokeStyle = "rgba(34,83,87,.16)";
+    ctx.lineWidth = 2;
+    for (let x = 60; x < W; x += 150) {
+      ctx.beginPath(); ctx.moveTo(x, 420); ctx.lineTo(x - 40, H); ctx.stroke();
+    }
+    ctx.strokeStyle = "rgba(255,255,255,.11)";
+    for (let y = 450; y < H; y += 66) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    }
+  }
+
+  function drawDistantBuilding(x, y, w, h, color) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, [9, 9, 0, 0]);
+    ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.28)";
+    for (let wx = x + 17; wx < x + w - 10; wx += 31) {
+      for (let wy = y + 20; wy < y + h - 18; wy += 34) {
+        ctx.fillRect(wx, wy, 11, 14);
+      }
+    }
+  }
+
+  function drawGarden(garden) {
+    const x = garden.x, y = garden.y;
+    ctx.save();
+    if (garden.bloomAnim > 0) {
+      const pop = 1 + Math.sin(garden.bloomAnim * Math.PI * 2) * .06;
+      ctx.translate(x, y + 20);
+      ctx.scale(pop, pop);
+      ctx.translate(-x, -(y + 20));
+    }
+
+    ctx.fillStyle = "rgba(31,69,70,.2)";
+    ctx.beginPath(); ctx.ellipse(x, y + 37, 67, 12, 0, 0, Math.PI * 2); ctx.fill();
+
+    const planter = garden.status === "overwatered" ? "#936d5e" : "#b98258";
+    roundRect(x - garden.w / 2, y, garden.w, garden.h, 12, planter, "rgba(67,69,54,.35)");
+    roundRect(x - garden.w / 2 + 7, y + 7, garden.w - 14, 40, 8,
+      garden.status === "overwatered" ? "#6b8a75" : "#5d9472", null);
+
+    const maxCap = garden.target + garden.margin;
+    const meterX = x - 37, meterY = y + 55, meterW = 74;
+    roundRect(meterX, meterY, meterW, 9, 5, "rgba(31,60,61,.48)", null);
+    const fillW = meterW * clamp(garden.water / maxCap, 0, 1);
+    const meterColor = garden.status === "overwatered" ? "#d8897f" :
+      garden.water >= garden.target ? "#f2c66c" : "#72d6da";
+    if (fillW > 1) roundRect(meterX, meterY, fillW, 9, 5, meterColor, null);
+
+    const targetX = meterX + meterW * garden.target / maxCap;
+    ctx.strokeStyle = "rgba(255,255,255,.92)";
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(targetX, meterY - 2); ctx.lineTo(targetX, meterY + 11); ctx.stroke();
+
+    for (let i = 0; i < garden.plantCount; i++) {
+      const px = x - 31 + i * 19;
+      const sway = Math.sin(garden.phase + i * .8) * 3;
+      const wilt = garden.status === "overwatered";
+      const plantColor = wilt ? "#8a9270" : (garden.water >= garden.target ? "#2e966f" : "#5a9f77");
+      ctx.strokeStyle = plantColor;
+      ctx.lineWidth = 4;
+      ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(px, y + 39); ctx.quadraticCurveTo(px + sway, y + 21, px + sway, y + 13); ctx.stroke();
+      ctx.fillStyle = wilt ? "#aab07c" : "#72bf83";
+      ctx.beginPath(); ctx.ellipse(px + sway - 6, y + 24, 7, 3.5, -.45, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(px + sway + 6, y + 18, 7, 3.5, .45, 0, Math.PI * 2); ctx.fill();
+      if (garden.water >= garden.target && !wilt) {
+        ctx.fillStyle = garden.status === "good" ? "#ff92a5" : "#ffce73";
+        ctx.beginPath(); ctx.arc(px + sway, y + 12, garden.status === "good" ? 5 : 4, 0, Math.PI * 2); ctx.fill();
+        if (garden.status === "good") {
+          ctx.fillStyle = "#ffe58f";
+          ctx.beginPath(); ctx.arc(px + sway, y + 12, 2, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    }
+
+    ctx.font = "800 10px system-ui";
+    ctx.textAlign = "center";
+    if (garden.status === "overwatered") {
+      ctx.fillStyle = "#fff4e7";
+      ctx.fillText("TOO WET", x, y - 8);
+    } else if (garden.status === "good") {
+      ctx.fillStyle = "#e8fff3";
+      ctx.fillText("BLOOMING ★", x, y - 8);
+    } else if (garden.water >= garden.target) {
+      ctx.fillStyle = "#fffdf1";
+      ctx.fillText("ENOUGH · PULL AWAY", x, y - 8);
+    } else if (garden.rainFlash > 0) {
+      ctx.fillStyle = "#f5ffff";
+      ctx.fillText("WATERING", x, y - 8);
+    }
+    ctx.restore();
+  }
+
+  function drawCloud(cloud, index) {
+    ctx.save();
+    const selected = index === selectedCloud;
+    const style = selectedStyle;
+    const fill = style === 1 ? "#f4f8ff" : style === 2 ? "#fff0f8" : style === 3 ? "#e0f2ff" : "#ffffff";
+    const x = cloud.x, y = cloud.y + Math.sin(windTime * 2 + cloud.phase) * 3;
+    const targetGarden = gardenForCloud(cloud);
+
+    // Helpful drop-beam guide when dragging or hovering near gardens
+    if (selected && state === "playing") {
+      ctx.save();
+      ctx.strokeStyle = targetGarden ? "rgba(62, 175, 207, .48)" : "rgba(255, 255, 255, .3)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 6]);
+      ctx.beginPath();
+      ctx.moveTo(x, y + 28);
+      ctx.lineTo(x, 455);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if (selected) {
+      ctx.strokeStyle = "rgba(255,255,255,.72)";
+      ctx.lineWidth = 2.2;
+      ctx.setLineDash([5, 6]);
+      ctx.beginPath(); ctx.ellipse(x, y + 4, 58, 39, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.shadowColor = "rgba(37,90,109,.18)";
+    ctx.shadowBlur = 12;
+    ctx.shadowOffsetY = 5;
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.arc(x - 22, y + 5, 18, 0, Math.PI * 2);
+    ctx.arc(x, y - 2, 24, 0, Math.PI * 2);
+    ctx.arc(x + 22, y + 6, 17, 0, Math.PI * 2);
+    ctx.ellipse(x, y + 12, 38, 17, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowColor = "transparent";
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 0;
+
+    if (selected) {
+      ctx.fillStyle = "rgba(66,134,151,.55)";
+      ctx.beginPath(); ctx.arc(x - 8, y + 5, 2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(x + 8, y + 5, 2, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "rgba(66,134,151,.5)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(x, y + 8, 6, .15, Math.PI - .15); ctx.stroke();
+    }
+
+    if (targetGarden) {
+      ctx.strokeStyle = "rgba(54,161,193,.78)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) {
+        const dx = x - 14 + i * 14;
+        const offset = (windTime * 85 + i * 17) % 19;
+        ctx.beginPath(); ctx.moveTo(dx, y + 27 + offset); ctx.lineTo(dx - 2, y + 33 + offset); ctx.stroke();
+      }
+    }
+
+    ctx.restore();
+  }
+
+  function drawWind() {
+    if (levelIndex === 0) return;
+    const stage = STAGES[levelIndex];
+    const strength = Math.sin(windTime * 1.2) * stage.wind * currentDiff().windMult;
+    ctx.save();
+    ctx.globalAlpha = levelIndex === 1 ? .22 : .3;
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 5; i++) {
+      const y = 108 + i * 37 + Math.sin(windTime + i) * 6;
+      const x = ((i * 190 + windTime * (30 + Math.abs(strength))) % (W + 100)) - 50;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 20, y - 5, x + 48, y); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function draw() {
+    drawBackground();
+    drawWind();
+    for (const garden of gardens) drawGarden(garden);
+    for (let i = 0; i < clouds.length; i++) drawCloud(clouds[i], i);
+
+    for (const p of particles) {
+      ctx.globalAlpha = clamp(p.life * 2, 0, 1);
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, 3, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    for (const ft of floatingTexts) {
+      ctx.save();
+      ctx.globalAlpha = clamp(ft.life / ft.max, 0, 1);
+      ctx.font = "900 15px system-ui";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "rgba(255,255,255,.85)";
+      ctx.fillText(ft.text, ft.x + 1, ft.y + 1);
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, ft.x, ft.y);
+      ctx.restore();
+    }
+
+    if (state === "playing" && gardens.length) {
+      ctx.fillStyle = "rgba(25,58,74,.65)";
+      ctx.font = "700 12px system-ui";
+      ctx.textAlign = "center";
+      ctx.fillText(`${STAGES[levelIndex].name} · Drag clouds or use Tab + Arrows`, W / 2, 76);
+    }
+
+    if (stageTransition > 0 && state === "playing") {
+      const alpha = Math.min(1, stageTransition * 2, (1.9 - stageTransition + .2) * 3);
+      ctx.save();
+      ctx.globalAlpha = clamp(alpha, 0, 1);
+      roundRect(W / 2 - 165, 92, 330, 40, 20, "rgba(255,255,255,.92)", "rgba(35,110,145,.2)");
+      ctx.fillStyle = "#193a4a";
+      ctx.font = "800 15px system-ui";
+      ctx.textAlign = "center";
+      ctx.fillText(stageBannerText.toUpperCase(), W / 2, 117);
+      ctx.restore();
+    }
+  }
+
+  function frame(now) {
+    const dt = Math.min(.035, Math.max(0, (now - lastTime) / 1000));
+    lastTime = now;
+    update(dt);
+    draw();
+    requestAnimationFrame(frame);
+  }
+
+  function canvasPoint(event) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: (event.clientX - rect.left) * W / rect.width,
+      y: (event.clientY - rect.top) * H / rect.height
+    };
+  }
+  function hitCloud(point, radius) {
+    for (let i = clouds.length - 1; i >= 0; i--) {
+      if (Math.hypot(point.x - clouds[i].x, point.y - clouds[i].y) < radius) return i;
+    }
+    return -1;
+  }
+
+  canvas.addEventListener("pointerdown", event => {
+    if (state !== "playing") return;
+    event.preventDefault();
+    ensureAudio();
+    if (musicOn && !musicTimer) startMusic();
+    const p = canvasPoint(event);
+    const isTouch = event.pointerType === "touch";
+    const grabRadius = isTouch ? 78 : 60;
+    let hit = hitCloud(p, grabRadius);
+    if (hit < 0) {
+      let nearest = Infinity;
+      clouds.forEach((c, i) => {
+        const d = Math.hypot(c.x - p.x, c.y - p.y);
+        if (d < nearest) { nearest = d; hit = i; }
+      });
+    }
+    if (hit >= 0) {
+      selectedCloud = hit;
+      dragging = true;
+      pointerId = event.pointerId;
+      const touchLift = isTouch ? -28 : 0;
+      dragOffset = { x: clouds[hit].x - p.x, y: (clouds[hit].y - p.y) + touchLift };
+      // If user tapped outside the cloud itself, gently pull it toward pointer
+      if (Math.hypot(dragOffset.x, dragOffset.y) > grabRadius) {
+        dragOffset = { x: 0, y: touchLift };
+        clouds[hit].x = clamp(p.x, 70, W - 70);
+        clouds[hit].y = clamp(p.y + touchLift, 125, 365);
+      }
+      try { canvas.setPointerCapture(event.pointerId); } catch (_) {}
+      sound(360, .045, "sine", .02);
+    }
+  });
+  canvas.addEventListener("pointermove", event => {
+    if (!dragging || event.pointerId !== pointerId || state !== "playing") return;
+    const p = canvasPoint(event);
+    const c = clouds[selectedCloud];
+    if (c) {
+      c.x = clamp(p.x + dragOffset.x, 70, W - 70);
+      c.y = clamp(p.y + dragOffset.y, 125, 365);
+    }
+    event.preventDefault();
+  });
+  canvas.addEventListener("pointerup", endDrag);
+  canvas.addEventListener("pointercancel", endDrag);
+  canvas.addEventListener("lostpointercapture", endDrag);
+
+  window.addEventListener("keydown", event => {
+    const key = event.key.toLowerCase();
+    if (["arrowleft", "arrowright", "arrowup", "arrowdown", " ", "tab"].includes(key)) {
+      if (state === "playing" || state === "title" || state === "gameover") event.preventDefault();
+    }
+    if (key === "escape" || key === "p") {
+      if (state === "playing") pauseGame();
+      else if (state === "paused") resumeGame();
+      return;
+    }
+    if (key === "enter" || (key === " " && state !== "playing")) {
+      if (state === "title" || state === "gameover") { startGame(); return; }
+    }
+    if (state === "playing" && (key === "tab" || key === " ")) {
+      selectedCloud = (selectedCloud + 1) % Math.max(1, clouds.length);
+      sound(460, .05, "sine", .02);
+      return;
+    }
+    if (["arrowleft", "arrowright", "arrowup", "arrowdown", "a", "d", "w", "s"].includes(key)) {
+      keys.add(key);
+    }
+  });
+  window.addEventListener("keyup", event => keys.delete(event.key.toLowerCase()));
+  window.addEventListener("blur", () => {
+    keys.clear();
+    endDrag();
+    if (state === "playing") pauseGame();
+  });
+
+  switchCloudBtn.addEventListener("click", () => {
+    if (state !== "playing" || !clouds.length) return;
+    selectedCloud = (selectedCloud + 1) % clouds.length;
+    sound(460, .05, "sine", .025);
+  });
+  pauseBtn.addEventListener("click", pauseGame);
+  soundBtn.addEventListener("click", () => {
+    muted = !muted;
+    store("cloud-shepherd-muted", muted ? 1 : 0);
+    updateSoundButtons();
+    if (!muted) { ensureAudio(); sound(520, .08); }
+  });
+  musicBtn.addEventListener("click", () => {
+    musicOn = !musicOn;
+    store("cloud-shepherd-music", musicOn ? 1 : 0);
+    updateSoundButtons();
+    sound(460, .06);
+    if (musicOn) startMusic();
+    else stopMusic();
+  });
+
+  function resizeCanvas() {
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(rect.width * dpr);
+    canvas.height = Math.round(rect.height * dpr);
+    ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+    draw();
+  }
+  if ("ResizeObserver" in window) new ResizeObserver(resizeCanvas).observe(canvas);
+  window.addEventListener("resize", resizeCanvas);
+
+  bestEl.textContent = currentDiffBest();
+  showTitle();
+  updateSoundButtons();
+  resizeCanvas();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
