@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pixel Harbor Arcade</title>
+  <style>
+    body { margin: 0; padding: 40px 20px; font: 18px system-ui, sans-serif; text-align: center; background: #082b46; color: white; }
+    main { max-width: 650px; margin: auto; }
+    a { display: block; margin: 14px; padding: 18px; border-radius: 14px; background: #155d78; color: white; text-decoration: none; }
+    a:hover { background: #207a91; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>⚓ Pixel Harbor</h1>
+    <p>Pick a game and set sail!</p>
+    <a href="bubble-buoy.html">🫧 Bubble Buoy</a>
+    <a href="cloud-shepherd.html">☁️ Cloud Shepherd</a>
+    <a href="magnet-muddle.html">🧲 Magnet Muddle</a>
+  </main>
+</body>
+</html>
